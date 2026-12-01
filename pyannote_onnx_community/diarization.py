@@ -61,9 +61,11 @@ class ONNXSpeakerDiarization:
 
     def preload(self) -> None:
         """Build sessions and load PLDA now. Call after fork, in the process that infers."""
+        from pyannote_onnx_community import _plda
+
         self._seg_handle.get()
         self._emb_handle.get()
-        PyannoteOnnxClient(seg_session=None, emb_session=None, config=self.config)._load_plda()
+        _plda.require_plda(self.config.plda_repo_id)
 
     def __call__(
         self,

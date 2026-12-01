@@ -737,12 +737,7 @@ class PyannoteOnnxClient:
         if self.plda is None:
             from pyannote_onnx_community import _plda
 
-            self.plda = _plda.load_plda(self.config.plda_repo_id)
-            if self.plda is None:
-                raise RuntimeError(
-                    f"Failed to resolve PLDA artifacts from {self.config.plda_repo_id!r}. "
-                    "Ensure the bundle has been staged (plda/plda.npz + plda/xvec_transform.npz)."
-                )
+            self.plda = _plda.require_plda(self.config.plda_repo_id)
         return self.plda
 
     def __call__(

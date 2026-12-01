@@ -134,6 +134,17 @@ def load_plda(repo_id: str) -> Optional[PLDA]:
         return plda
 
 
+def require_plda(repo_id: str) -> PLDA:
+    """Like :func:`load_plda`, but raise ``RuntimeError`` when the artifacts are missing."""
+    plda = load_plda(repo_id)
+    if plda is None:
+        raise RuntimeError(
+            f"Failed to resolve PLDA artifacts from {repo_id!r}. "
+            "Ensure the bundle has been staged (plda/plda.npz + plda/xvec_transform.npz)."
+        )
+    return plda
+
+
 def _reset_lock_after_fork() -> None:
     global _plda_lock
     _plda_lock = threading.Lock()

@@ -71,10 +71,7 @@ class SessionConfig:
             threads = int(raw) if raw else 0
         except ValueError as exc:
             raise ValueError(f"{name} must be an integer, got {raw!r}.") from exc
-        kwargs = {"intra_op_threads": threads}
-        if providers:
-            kwargs["providers"] = tuple(providers)
-        return cls(**kwargs)
+        return cls(providers=providers, intra_op_threads=threads) if providers else cls(intra_op_threads=threads)
 
 
 @dataclass

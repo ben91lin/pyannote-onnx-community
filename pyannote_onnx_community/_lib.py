@@ -88,11 +88,14 @@ def _new_session(model_path: str, config: SessionConfig) -> onnxruntime.Inferenc
 def get_session(model_path: str, config: SessionConfig | None = None) -> onnxruntime.InferenceSession:
     """Return the process-wide session for ``(model_path, config)``, creating it once.
 
-    The lock is held across lookup and creation, so concurrent first calls
-    build a single session.
+    A cache hit takes no lock. On a miss the lock is held across lookup and
+    creation, so concurrent first calls build a single session.
     """
     config = config or SessionConfig()
     key = (model_path, config)
+    session = _session_cache.get(key)
+    if session is not None:
+        return session
     with _session_lock:
         session = _session_cache.get(key)
         if session is None:
@@ -108,21 +111,15 @@ def clear_session_cache() -> None:
 
 
 def _config_from_providers(providers) -> SessionConfig:
-    return SessionConfig(providers=tuple(providers)) if providers else SessionConfig()
+    return SessionConfig(providers=providers) if providers else SessionConfig()
 
 
-def load_segmentation_session(
-    model_path: str, providers=None, session_config: SessionConfig | None = None
-) -> onnxruntime.InferenceSession:
-    """Load (or return cached) segmentation session. ``session_config`` beats ``providers``."""
-    return get_session(model_path, session_config or _config_from_providers(providers))
+def load_segmentation_session(model_path: str, providers=None) -> onnxruntime.InferenceSession:
+    """Load (or return cached) session for ``model_path``. Kept for backward compatibility."""
+    return get_session(model_path, _config_from_providers(providers))
 
 
-def load_embedding_session(
-    model_path: str, providers=None, session_config: SessionConfig | None = None
-) -> onnxruntime.InferenceSession:
-    """Load (or return cached) embedding session. ``session_config`` beats ``providers``."""
-    return get_session(model_path, session_config or _config_from_providers(providers))
+load_embedding_session = load_segmentation_session
 
 
 def _leak_reference(obj) -> None:
