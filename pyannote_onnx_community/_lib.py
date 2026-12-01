@@ -114,9 +114,11 @@ def _config_from_providers(providers) -> SessionConfig:
     return SessionConfig(providers=providers) if providers else SessionConfig()
 
 
-def load_segmentation_session(model_path: str, providers=None) -> onnxruntime.InferenceSession:
-    """Load (or return cached) session for ``model_path``. Kept for backward compatibility."""
-    return get_session(model_path, _config_from_providers(providers))
+def load_segmentation_session(
+    model_path: str, providers=None, session_config: SessionConfig | None = None
+) -> onnxruntime.InferenceSession:
+    """Load (or return cached) session for ``model_path``. ``session_config`` beats ``providers``."""
+    return get_session(model_path, session_config or _config_from_providers(providers))
 
 
 load_embedding_session = load_segmentation_session

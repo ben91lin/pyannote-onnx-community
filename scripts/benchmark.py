@@ -126,6 +126,7 @@ def _ours_runner(providers: list[str]) -> tuple[Callable[[np.ndarray], int], str
     from pyannote_onnx_community import ONNXSpeakerDiarization
 
     dia = ONNXSpeakerDiarization(providers=providers)
+    dia.preload()  # sessions are lazy; build them here so a build failure is reported as one
     try:
         actual = _providers_label(dia._seg.get_providers())
     except Exception:  # noqa: BLE001

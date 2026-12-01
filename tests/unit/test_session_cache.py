@@ -52,6 +52,14 @@ def test_legacy_loaders_accept_provider_options():
     assert s.providers == [("P", {"device_id": 1})]
 
 
+def test_legacy_loaders_accept_session_config():
+    cfg = SessionConfig(providers=["C"], intra_op_threads=2)
+    for load in (lib.load_segmentation_session, lib.load_embedding_session):
+        s = load("m", providers=["P"], session_config=cfg)
+        assert s is lib.get_session("m", cfg)
+        assert s.providers == ["C"]
+
+
 def test_legacy_loaders_share_with_get_session():
     assert lib.load_embedding_session("m") is lib.get_session("m")
 
