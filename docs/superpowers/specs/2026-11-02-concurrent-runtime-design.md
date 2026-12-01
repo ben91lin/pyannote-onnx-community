@@ -117,7 +117,7 @@ Passing an injected session and a config for the same model raises `ValueError`,
 
 One process-wide cache in `_lib.py`, keyed by `(model_path, SessionConfig)`:
 
-- `get_session(path, config)` holds a lock across lookup and creation, so concurrent first calls build one session.
+- `get_session(path, config)` returns a cache hit without the lock; on a miss it holds the lock across lookup and creation, so concurrent first calls build one session.
 - VAD and diarization share a segmentation session when their configs match. Different thread counts or providers get separate sessions.
 - `load_segmentation_session` and `load_embedding_session` keep working, with an added optional `session_config`.
 - New public `clear_session_cache()` drops the cache's references. Callers must ensure no inference is running.
@@ -138,7 +138,7 @@ Injected sessions belong to the caller, so the library cannot protect them. The 
 
 `_plda.load_plda(repo_id)` caches per process under a lock. PLDA holds read-only NumPy arrays and pure transforms, so it may be shared between threads and inherited across fork. Only the lock is replaced in the child.
 
-An explicitly passed `plda=` on `PyannoteOnnxClient` keeps priority. A failed load is not cached.
+An explicitly passed `plda=` on `PyannoteOnnxClient` keeps priority. A failed load is not cached. `_plda.require_plda(repo_id)` wraps it and raises `RuntimeError` when the artifacts are missing; the client and `ONNXSpeakerDiarization.preload()` both use it.
 
 ### Deployment Guidance
 
