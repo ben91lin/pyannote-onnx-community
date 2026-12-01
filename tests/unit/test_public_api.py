@@ -9,6 +9,14 @@ def test_public_exports():
     assert hasattr(p, "ONNXSpeakerEmbedding")
 
 
+def test_resolve_onnx_path_is_public():
+    import pyannote_onnx_community as p
+    from pyannote_onnx_community import _lib
+
+    assert p.resolve_onnx_path is _lib.resolve_onnx_path
+    assert "resolve_onnx_path" in p.__all__
+
+
 def test_runtime_is_torch_free():
     # Importing the package (and its inference modules) must not pull torch.
     for mod in list(sys.modules):

@@ -216,21 +216,47 @@ class ONNXVoiceActivityDetection:
         """Build the session now. Call after fork, in the process that infers."""
         self._seg_handle.get()
 
-    def __call__(self, audio) -> Annotation:
+    def speech_probability(self, audio) -> tuple[np.ndarray, float]:
+        """Per-frame "anyone speaking" probability, the input ``__call__`` binarizes.
+
+        ``audio`` is anything ``__call__`` accepts. Returns ``(prob, frame_duration)``:
+
+        - ``prob`` is float32 in ``[0, 1]`` (up to float32 rounding).
+        - Frame ``i`` covers ``[i * frame_duration, (i + 1) * frame_duration)``
+          seconds from the start of ``audio``. There are
+          ``max(round(duration / frame_duration), 1)`` frames, so the last frame
+          may end slightly before or after the audio, but
+          ``len(prob) * frame_duration <= duration + frame_duration``.
+        - Empty audio returns ``(empty array, 0.0)`` without building a session.
+
+        Each frame depends on the surrounding window context: slicing a result
+        computed on a long recording does not equal the result computed on the
+        sliced audio.
+        """
         wav = load_audio(audio, sample_rate=self.config.sample_rate)
-        ann = Annotation()
         if wav.size == 0:
-            return ann
-        speech_prob, frame_duration = _stitched_speech_probability(
+            return np.zeros(0, dtype=np.float32), 0.0
+        return _stitched_speech_probability(
             wav,
             sample_rate=self.config.sample_rate,
             session=self._seg,
             window_duration=_WINDOW_DURATION,
             window_step=_WINDOW_STEP,
         )
-        if speech_prob.size == 0 or frame_duration == 0.0:
+
+    def segments_from_probability(self, prob: np.ndarray, frame_duration: float) -> Annotation:
+        """Turn ``speech_probability`` output into ``SPEECH`` regions.
+
+        Applies this instance's ``config`` (``onset``/``offset`` hysteresis, then
+        ``min_duration_off`` gap filling and ``min_duration_on`` filtering).
+        Times are relative to ``prob[0]``. Returns what ``__call__`` returns; an
+        empty ``prob`` or ``frame_duration == 0.0`` gives an empty Annotation.
+        Never touches the ONNX session.
+        """
+        ann = Annotation()
+        if prob.size == 0 or frame_duration == 0.0:
             return ann
-        active = _hysteresis_binarize(speech_prob, onset=self.config.onset, offset=self.config.offset)
+        active = _hysteresis_binarize(prob, onset=self.config.onset, offset=self.config.offset)
         for start, end in _segments_from_active_mask(
             active,
             frame_duration,
@@ -239,3 +265,6 @@ class ONNXVoiceActivityDetection:
         ):
             ann[Segment(start, end)] = "SPEECH"
         return ann.support()
+
+    def __call__(self, audio) -> Annotation:
+        return self.segments_from_probability(*self.speech_probability(audio))

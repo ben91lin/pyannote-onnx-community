@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pyannote-onnx-community"
-version = "0.1.0"
+version = "0.2.0"
 description = "Pure-ONNX pyannote community-1 speaker diarization (VBx + PLDA) — torch-free inference, validated array-for-array against the official PyTorch pipeline."
 readme = "README.md"
 # SPDX expression (PEP 639): the project is MIT, but it vendors the Apache-2.0

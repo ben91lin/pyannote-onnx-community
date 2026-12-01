@@ -57,6 +57,10 @@ from pyannote_onnx_community import ONNXVoiceActivityDetection
 vad = ONNXVoiceActivityDetection()
 speech = vad("audio.wav")                     # -> Annotation of SPEECH regions
 
+# The same result in two steps, keeping the per-frame probability:
+prob, fd = vad.speech_probability("audio.wav")   # float32 (n_frames,), seconds per frame
+speech = vad.segments_from_probability(prob, fd)  # identical to vad("audio.wav")
+
 from pyannote_onnx_community import ONNXSpeakerEmbedding
 
 emb = ONNXSpeakerEmbedding()
@@ -70,6 +74,18 @@ vec = emb("audio.wav")                         # -> (256,) L2-normalised np.floa
 - `seg_session_config` / `emb_session_config` take a `SessionConfig` with
   `providers` and an `intra_op_threads` limit per model. See
   [Concurrency and deployment](#concurrency-and-deployment).
+- `ONNXVoiceActivityDetection.speech_probability(audio)` returns `(prob, fd)`,
+  the per-frame speech probability that `__call__` binarizes. Frame `i` covers
+  `[i * fd, (i + 1) * fd)` seconds from the start of `audio`. Probabilities
+  depend on the surrounding window context, so slicing a whole-file result does
+  not equal running on the sliced audio. See the docstring for edge cases.
+- `ONNXVoiceActivityDetection.segments_from_probability(prob, fd)` returns the
+  same `Annotation` as `__call__` using the instance's `config`, without loading
+  the model, so a saved `(prob, fd)` can be re-segmented cheaply.
+- `resolve_onnx_path(repo_or_path, filename="onnx/model.onnx")` resolves a local
+  `.onnx` file or a Hugging Face repo id to an on-disk model path (cache first,
+  then download). If `filename` is not cached or fails to download, it falls
+  back to the repo's root `model.onnx`.
 - `ONNXSpeakerDiarization.__call__` returns a `DiarizeOutput` (overlap-aware
   `speaker_diarization`, non-overlapping `exclusive_speaker_diarization`,
   per-speaker `speaker_embeddings`, and `serialize()`) — mirroring upstream

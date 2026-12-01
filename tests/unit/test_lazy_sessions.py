@@ -1,3 +1,4 @@
+import numpy as np
 import pytest
 
 pytest.importorskip("kaldi_native_fbank")
@@ -19,6 +20,10 @@ class _FakeSession:
         self.options = sess_options
         self.providers = providers
         _FakeSession.created.append(self)
+
+    def run(self, _outs, feed):
+        b = feed["input_values"].shape[0]
+        return [np.zeros((b, 50, 7), dtype=np.float32)]
 
 
 @pytest.fixture(autouse=True)
@@ -115,3 +120,20 @@ def test_cleared_cache_is_rebuilt_through_instance():
     first = dia._seg
     lib.clear_session_cache()
     assert dia._seg is not first
+
+
+def test_vad_speech_probability_builds_session_lazily():
+    vad = ONNXVoiceActivityDetection()
+    assert _FakeSession.created == []
+    vad.speech_probability(np.zeros(16000, dtype=np.float32))
+    assert len(_FakeSession.created) == 1
+
+
+def test_vad_speech_probability_empty_audio_builds_no_session():
+    ONNXVoiceActivityDetection().speech_probability(np.zeros(0, dtype=np.float32))
+    assert _FakeSession.created == []
+
+
+def test_vad_segments_from_probability_builds_no_session():
+    ONNXVoiceActivityDetection().segments_from_probability(np.ones(10, dtype=np.float32), 0.1)
+    assert _FakeSession.created == []
